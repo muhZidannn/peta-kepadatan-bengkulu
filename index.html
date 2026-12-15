@@ -3,40 +3,25 @@ async function loadBoundaries() {
   const status = document.getElementById("status");
 
   try {
-    const url = new URL(
-      "https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0/query"
-    );
-
-    url.search = new URLSearchParams({
-      where: "WADMKK='Kota Bengkulu' AND WADMPR='Bengkulu'",
-      outFields: "*",
-      returnGeometry: "true",
-      outSR: "4326",
-      f: "geojson"
-    });
-
-    const response = await fetch(url);
+    const response = await fetch("./bengkulu.geojson");
 
     if (!response.ok) {
-      throw new Error("Server BIG tidak merespons.");
+      throw new Error("File bengkulu.geojson tidak ditemukan.");
     }
 
     const geojson = await response.json();
 
-    if (!geojson.features || geojson.features.length === 0) {
-      throw new Error("Data polygon kecamatan tidak ditemukan.");
-    }
-
     const features = geojson.features.filter(feature => {
       const p = feature.properties || {};
 
-      return p.WADMKK === "Kota Bengkulu" &&
-             p.WADMPR === "Bengkulu" &&
-             p.WADMKC;
+      return (
+        normalize(p.WADMKK) === "kotabengkulu" &&
+        normalize(p.WADMPR) === "bengkulu"
+      );
     });
 
     if (features.length === 0) {
-      throw new Error("Nama kecamatan tidak ditemukan.");
+      throw new Error("Polygon Kota Bengkulu tidak ditemukan.");
     }
 
     const districtLayer = L.geoJSON(
@@ -55,7 +40,7 @@ async function loadBoundaries() {
           );
 
           return {
-            color: "#202020",
+            color: "#222222",
             weight: 2,
             opacity: 1,
             fill: true,
@@ -73,20 +58,14 @@ async function loadBoundaries() {
             normalize(d.nama) === normalize(nama)
           );
 
-          layer.bindTooltip(nama, {
-            sticky: true
-          });
+          layer.bindTooltip(nama);
 
           if (item) {
             layer.bindPopup(`
-              <h3>Kecamatan ${item.nama}</h3>
-              Jumlah penduduk:
-              ${item.penduduk.toLocaleString("id-ID")} jiwa
-              <br><br>
-              Luas wilayah: ${item.luas} km²
-              <br><br>
-              Kepadatan:
-              ${item.kepadatan.toLocaleString("id-ID")} jiwa/km²
+              <b>Kecamatan ${item.nama}</b><br>
+              Penduduk: ${item.penduduk.toLocaleString("id-ID")} jiwa<br>
+              Luas: ${item.luas} km²<br>
+              Kepadatan: ${item.kepadatan.toLocaleString("id-ID")} jiwa/km²
             `);
           }
         }
@@ -94,17 +73,15 @@ async function loadBoundaries() {
     ).addTo(map);
 
     map.fitBounds(districtLayer.getBounds(), {
-      padding: [25, 25]
+      padding: [20, 20]
     });
 
     status.innerHTML =
       "Berhasil memuat " + features.length +
-      " polygon kecamatan Kota Bengkulu.";
+      " polygon kecamatan.";
 
   } catch (error) {
     console.error(error);
-
-    status.innerHTML =
-      "Gagal memuat polygon: " + error.message;
+    status.innerHTML = "Gagal: " + error.message;
   }
 }
